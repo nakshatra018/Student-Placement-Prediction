@@ -1,0 +1,170 @@
+{% extends "base.html" %}
+
+{% block title %}Admin Panel - Student Placement Prediction System{% endblock %}
+
+{% block content %}
+<div class="container-fluid py-2">
+    <!-- Welcome Header -->
+    <div class="d-flex justify-content-between align-items-center mb-4">
+        <div>
+            <h2 class="fw-bold mb-1 text-primary">Admin Console</h2>
+            <p class="text-secondary mb-0">Manage student records, inspect prediction outputs, and download reports.</p>
+        </div>
+        <a href="{{ url_for('export_csv', search=search_query, gender=gender_filter, placement=placement_filter) }}" 
+           class="btn btn-success px-4 py-2 fw-semibold rounded-3 shadow-sm">
+            <i class="bi bi-file-earmark-spreadsheet-fill me-1"></i> Export Filtered CSV
+        </a>
+    </div>
+
+    <!-- Filter Card -->
+    <div class="card card-glass border-0 p-4 mb-4">
+        <h5 class="fw-bold text-primary mb-3"><i class="bi bi-funnel-fill me-2"></i>Search and Filters</h5>
+        
+        <form method="GET" action="{{ url_for('admin_panel') }}" class="row g-3 align-items-end">
+            <!-- Search Name -->
+            <div class="col-md-4">
+                <label for="search" class="form-label fw-semibold text-secondary small">Student Name</label>
+                <div class="input-group">
+                    <span class="input-group-text bg-transparent border-end-0 border-color"><i class="bi bi-search text-secondary"></i></span>
+                    <input type="text" class="form-control border-start-0 ps-0" id="search" name="search" 
+                           placeholder="Search by name..." value="{{ search_query or '' }}">
+                </div>
+            </div>
+
+            <!-- Gender Filter -->
+            <div class="col-md-3">
+                <label for="gender" class="form-label fw-semibold text-secondary small">Gender</label>
+                <select class="form-select" id="gender" name="gender">
+                    <option value="" {% if not gender_filter %}selected{% endif %}>All Genders</option>
+                    <option value="Male" {% if gender_filter == 'Male' %}selected{% endif %}>Male</option>
+                    <option value="Female" {% if gender_filter == 'Female' %}selected{% endif %}>Female</option>
+                </select>
+            </div>
+
+            <!-- Placement Filter -->
+            <div class="col-md-3">
+                <label for="placement" class="form-label fw-semibold text-secondary small">Placement Prediction</label>
+                <select class="form-select" id="placement" name="placement">
+                    <option value="" {% if placement_filter == '' or placement_filter is none %}selected{% endif %}>All Predictions</option>
+                    <option value="1" {% if placement_filter == '1' %}selected{% endif %}>Likely Placed</option>
+                    <option value="0" {% if placement_filter == '0' %}selected{% endif %}>Not Placed</option>
+                </select>
+            </div>
+
+            <!-- Action Buttons -->
+            <div class="col-md-2 d-flex gap-2">
+                <button type="submit" class="btn btn-primary w-100 py-2 fw-semibold">
+                    Apply
+                </button>
+                <a href="{{ url_for('admin_panel') }}" class="btn btn-outline-secondary w-100 py-2 fw-semibold">
+                    Clear
+                </a>
+            </div>
+        </form>
+    </div>
+
+    <!-- Student List Card -->
+    <div class="card card-glass border-0 p-4 mb-4">
+        <div class="d-flex justify-content-between align-items-center mb-3">
+            <h4 class="fw-bold text-primary mb-0"><i class="bi bi-table me-2"></i>Student Records</h4>
+            <span class="badge bg-primary px-3 py-2 fs-6">Total Matches: {{ records | length }}</span>
+        </div>
+        
+        {% if records %}
+            <div class="table-responsive">
+                <table class="table table-hover align-middle">
+                    <thead>
+                        <tr>
+                            <th>Student ID</th>
+                            <th>Name</th>
+                            <th>Age/Gender</th>
+                            <th>CGPA</th>
+                            <th>Attendance</th>
+                            <th>Proj/Intern</th>
+                            <th>Skill Ratings</th>
+                            <th>Aptitude</th>
+                            <th>Placement Chance</th>
+                            <th class="text-end">Actions</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        {% for row in records %}
+                        <tr>
+                            <td><strong>#{{ row.student_id }}</strong></td>
+                            <td><span class="fw-semibold text-primary">{{ row.name }}</span></td>
+                            <td>
+                                <div>{{ row.age }} yrs</div>
+                                <small class="text-secondary">{{ row.gender }}</small>
+                            </td>
+                            <td><span class="fw-semibold">{{ row.cgpa }}</span></td>
+                            <td>{{ row.attendance }}%</td>
+                            <td>
+                                <div>Proj: {{ row.projects }}</div>
+                                <small class="text-secondary">Intern: {{ row.internships }}</small>
+                            </td>
+                            <td>
+                                <div>Tech: {{ row.technical }}/10</div>
+                                <small class="text-secondary">Comm: {{ row.communication }}/10</small>
+                            </td>
+                            <td>{{ row.aptitude }}/100</td>
+                            <td>
+                                <div class="d-flex align-items-center gap-2">
+                                    <span class="fw-bold">{{ "%.1f" | format(row.placed_probability) }}%</span>
+                                    {% if row.prediction_result == 1 %}
+                                        <span class="badge placed-badge px-2 py-1" style="font-size: 0.75rem;">Placed</span>
+                                    {% else %}
+                                        <span class="badge unplaced-badge px-2 py-1" style="font-size: 0.75rem;">Not Placed</span>
+                                    {% endif %}
+                                </div>
+                            </td>
+                            <td class="text-end">
+                                <!-- Trigger Modal for deletion to ensure it's not accidental -->
+                                <button type="button" class="btn btn-sm btn-outline-danger rounded-pill px-3" 
+                                        data-bs-toggle="modal" data-bs-target="#deleteModal-{{ row.student_id }}">
+                                    <i class="bi bi-trash3-fill me-1"></i> Delete
+                                </button>
+                            </td>
+                        </tr>
+
+                        <!-- Delete Confirmation Modal -->
+                        <div class="modal fade" id="deleteModal-{{ row.student_id }}" tabindex="-1" 
+                             aria-labelledby="deleteModalLabel-{{ row.student_id }}" aria-hidden="true">
+                            <div class="modal-dialog modal-dialog-centered modal-sm">
+                                <div class="modal-content card-glass border-0">
+                                    <div class="modal-header border-bottom border-color">
+                                        <h5 class="modal-title fw-bold text-danger" id="deleteModalLabel-{{ row.student_id }}">
+                                            Confirm Delete
+                                        </h5>
+                                        <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+                                    </div>
+                                    <div class="modal-body text-center py-4">
+                                        <i class="bi bi-exclamation-triangle-fill text-danger fs-1 mb-3"></i>
+                                        <p class="mb-0 text-primary">Are you sure you want to permanently delete the profile for <strong>{{ row.name }}</strong>?</p>
+                                        <small class="text-secondary d-block mt-1">This action cannot be undone.</small>
+                                    </div>
+                                    <div class="modal-footer border-top border-color">
+                                        <button type="button" class="btn btn-secondary px-3" data-bs-dismiss="modal">Cancel</button>
+                                        <form action="{{ url_for('delete_student', student_id=row.student_id) }}" method="POST" class="d-inline">
+                                            <button type="submit" class="btn btn-danger px-3">Delete</button>
+                                        </form>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+                        {% endfor %}
+                    </tbody>
+                </table>
+            </div>
+        {% else %}
+            <!-- Empty Filter State -->
+            <div class="text-center py-5">
+                <i class="bi bi-people text-secondary" style="font-size: 3.5rem; opacity: 0.5;"></i>
+                <h5 class="fw-bold text-primary mt-3">No student records found</h5>
+                <p class="text-secondary mx-auto" style="max-width: 400px;">
+                    No results match your search and filter criteria. Adjust your queries and try again.
+                </p>
+            </div>
+        {% endif %}
+    </div>
+</div>
+{% endblock %}

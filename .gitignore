@@ -1,0 +1,24 @@
+# Python environment caches
+__pycache__/
+*.pyc
+*.pyo
+*.pyd
+.pytest_cache/
+.ipynb_checkpoints/
+
+# Local databases
+*.db
+*.sqlite
+
+# Application logs
+*.log
+
+# Editor configs
+.vscode/
+.idea/
+.project
+.pydevproject
+
+# System files
+.DS_Store
+Thumbs.db

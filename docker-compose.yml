@@ -1,0 +1,15 @@
+version: '3.8'
+
+services:
+  web:
+    build: .
+    container_name: student_placement_prediction_system
+    ports:
+      - "5000:5000"
+    environment:
+      - PORT=5000
+      - HOST=0.0.0.0
+      - SECRET_KEY=student_placement_prediction_system_secret_key_production
+    volumes:
+      - ./placement_system.db:/app/placement_system.db
+    restart: always

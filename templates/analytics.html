@@ -1,0 +1,372 @@
+{% extends "base.html" %}
+
+{% block title %}Analytics Hub - Student Placement Prediction System{% endblock %}
+
+{% block content %}
+<div class="container-fluid py-2">
+    <!-- Header -->
+    <div class="d-flex justify-content-between align-items-center mb-4">
+        <div>
+            <h2 class="fw-bold mb-1 text-primary">System Analytics Hub</h2>
+            <p class="text-secondary mb-0">Overview of student distributions, skill differences, and model trends.</p>
+        </div>
+        <a href="{{ url_for('admin_panel') }}" class="btn btn-outline-primary px-4 py-2 fw-semibold rounded-3 shadow-sm">
+            <i class="bi bi-people-fill me-1"></i> Back to Student List
+        </a>
+    </div>
+
+    <!-- Analytics Stats KPI Cards -->
+    <div class="row g-4 mb-4">
+        <!-- Card 1: Total Students -->
+        <div class="col-md-3">
+            <div class="card card-glass metric-card border-0 p-3 h-100">
+                <div class="card-body d-flex justify-content-between align-items-center">
+                    <div>
+                        <span class="text-secondary small fw-semibold uppercase text-uppercase">Total Profiles</span>
+                        <h2 class="fw-bold my-1 text-primary">{{ metrics.total_students }}</h2>
+                        <span class="text-muted small">Registered in system</span>
+                    </div>
+                    <div class="metric-icon p-2 bg-primary-subtle rounded-3">
+                        <i class="bi bi-people-fill"></i>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- Card 2: Placement Rate -->
+        {% set placement_rate = (metrics.placed_count / metrics.total_students * 100) if metrics.total_students > 0 else 0.0 %}
+        <div class="col-md-3">
+            <div class="card card-glass metric-card placed border-0 p-3 h-100">
+                <div class="card-body d-flex justify-content-between align-items-center">
+                    <div>
+                        <span class="text-secondary small fw-semibold uppercase text-uppercase">Placement Rate</span>
+                        <h2 class="fw-bold my-1 text-success">{{ "%.1f" | format(placement_rate) }}%</h2>
+                        <span class="text-muted small">{{ metrics.placed_count }} of {{ metrics.total_students }} placed</span>
+                    </div>
+                    <div class="metric-icon p-2 bg-success-subtle rounded-3">
+                        <i class="bi bi-patch-check-fill text-success"></i>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- Card 3: Class Average CGPA -->
+        <div class="col-md-3">
+            <div class="card card-glass metric-card border-0 p-3 h-100">
+                <div class="card-body d-flex justify-content-between align-items-center">
+                    <div>
+                        <span class="text-secondary small fw-semibold uppercase text-uppercase">Class Avg CGPA</span>
+                        <h2 class="fw-bold my-1 text-primary">
+                            {{ "%.2f" | format(metrics.averages.avg_cgpa or 0) }}
+                        </h2>
+                        <span class="text-muted small">Out of 10.0 max</span>
+                    </div>
+                    <div class="metric-icon p-2 bg-info-subtle rounded-3">
+                        <i class="bi bi-book-fill text-info"></i>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- Card 4: Class Average Technical Skill -->
+        <div class="col-md-3">
+            <div class="card card-glass metric-card border-0 p-3 h-100">
+                <div class="card-body d-flex justify-content-between align-items-center">
+                    <div>
+                        <span class="text-secondary small fw-semibold uppercase text-uppercase">Class Avg Tech Skill</span>
+                        <h2 class="fw-bold my-1 text-primary">
+                            {{ "%.1f" | format(metrics.averages.avg_tech or 0) }}/10
+                        </h2>
+                        <span class="text-muted small">Based on ratings</span>
+                    </div>
+                    <div class="metric-icon p-2 bg-warning-subtle rounded-3">
+                        <i class="bi bi-cpu-fill text-warning"></i>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Charts Layout Grid -->
+    <div class="row g-4 mb-4">
+        <!-- Chart 1: Placement status distribution -->
+        <div class="col-md-6">
+            <div class="card card-glass border-0 p-4">
+                <h5 class="fw-bold text-primary mb-3"><i class="bi bi-pie-chart-fill me-2"></i>Placement Distribution</h5>
+                <div class="chart-container" style="position: relative; height:300px; width:100%">
+                    <canvas id="placementPieChart"></canvas>
+                </div>
+            </div>
+        </div>
+
+        <!-- Chart 2: Placed vs Unplaced Skill Comparison -->
+        <div class="col-md-6">
+            <div class="card card-glass border-0 p-4">
+                <h5 class="fw-bold text-primary mb-3"><i class="bi bi-bar-chart-steps me-2"></i>Placed vs Unplaced Profiles (Averages)</h5>
+                <div class="chart-container" style="position: relative; height:300px; width:100%">
+                    <canvas id="skillsBarChart"></canvas>
+                </div>
+            </div>
+        </div>
+
+        <!-- Chart 3: CGPA Bracket Distribution -->
+        <div class="col-md-6">
+            <div class="card card-glass border-0 p-4">
+                <h5 class="fw-bold text-primary mb-3"><i class="bi bi-bar-chart-line-fill me-2"></i>CGPA Distribution (Ranges)</h5>
+                <div class="chart-container" style="position: relative; height:300px; width:100%">
+                    <canvas id="cgpaDistChart"></canvas>
+                </div>
+            </div>
+        </div>
+
+        <!-- Chart 4: Average Class Skills Summary -->
+        <div class="col-md-6">
+            <div class="card card-glass border-0 p-4">
+                <h5 class="fw-bold text-primary mb-3"><i class="bi bi-sliders me-2"></i>Average Attribute Ratings</h5>
+                <div class="chart-container" style="position: relative; height:300px; width:100%">
+                    <canvas id="classSkillsChart"></canvas>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+document.addEventListener('DOMContentLoaded', function() {
+    // Inject python metrics from template
+    const placedCount = parseInt('{{ metrics.placed_count }}');
+    const unplacedCount = parseInt('{{ metrics.unplaced_count }}');
+    
+    // CGPA Range values
+    const cgpaDist = {
+        under6: parseInt('{{ metrics.cgpa_distribution.range_under_6 or 0 }}'),
+        range6_7: parseInt('{{ metrics.cgpa_distribution.range_6_7 or 0 }}'),
+        range7_8: parseInt('{{ metrics.cgpa_distribution.range_7_8 or 0 }}'),
+        range8_9: parseInt('{{ metrics.cgpa_distribution.range_8_9 or 0 }}'),
+        above9: parseInt('{{ metrics.cgpa_distribution.range_above_9 or 0 }}')
+    };
+
+    // Averages values
+    const averages = {
+        cgpa: parseFloat('{{ metrics.averages.avg_cgpa or 0 }}'),
+        comm: parseFloat('{{ metrics.averages.avg_comm or 0 }}'),
+        tech: parseFloat('{{ metrics.averages.avg_tech or 0 }}'),
+        apt: parseFloat('{{ metrics.averages.avg_apt or 0 }}'),
+        proj: parseFloat('{{ metrics.averages.avg_projects or 0 }}'),
+        intern: parseFloat('{{ metrics.averages.avg_internships or 0 }}')
+    };
+
+    // Placed vs Unplaced Comparisons
+    const comparison = {
+        placed: {
+            cgpa: parseFloat('{{ metrics.comparison.placed.avg_cgpa or 0 }}'),
+            comm: parseFloat('{{ metrics.comparison.placed.avg_comm or 0 }}'),
+            tech: parseFloat('{{ metrics.comparison.placed.avg_tech or 0 }}'),
+            apt: parseFloat('{{ metrics.comparison.placed.avg_apt or 0 }}'),
+            proj: parseFloat('{{ metrics.comparison.placed.avg_proj or 0 }}'),
+            intern: parseFloat('{{ metrics.comparison.placed.avg_intern or 0 }}')
+        },
+        unplaced: {
+            cgpa: parseFloat('{{ metrics.comparison.unplaced.avg_cgpa or 0 }}'),
+            comm: parseFloat('{{ metrics.comparison.unplaced.avg_comm or 0 }}'),
+            tech: parseFloat('{{ metrics.comparison.unplaced.avg_tech or 0 }}'),
+            apt: parseFloat('{{ metrics.comparison.unplaced.avg_apt or 0 }}'),
+            proj: parseFloat('{{ metrics.comparison.unplaced.avg_proj or 0 }}'),
+            intern: parseFloat('{{ metrics.comparison.unplaced.avg_intern or 0 }}')
+        }
+    };
+
+    // Chart Theme Helper
+    function getThemeTextColor() {
+        return document.documentElement.getAttribute('data-theme') === 'dark' ? '#94a3b8' : '#64748b';
+    }
+    function getGridColor() {
+        return document.documentElement.getAttribute('data-theme') === 'dark' ? '#334155' : '#e2e8f0';
+    }
+
+    // Chart 1: Placement Distribution Pie Chart
+    const pieCtx = document.getElementById('placementPieChart').getContext('2d');
+    const placementPieChart = new Chart(pieCtx, {
+        type: 'doughnut',
+        data: {
+            labels: ['Likely Placed', 'Improvement Needed'],
+            datasets: [{
+                data: [placedCount, unplacedCount],
+                backgroundColor: ['#10b981', '#ef4444'],
+                borderWidth: 0
+            }]
+        },
+        options: {
+            responsive: true,
+            maintainAspectRatio: false,
+            plugins: {
+                legend: {
+                    position: 'bottom',
+                    labels: { color: getThemeTextColor() }
+                }
+            }
+        }
+    });
+
+    // Chart 2: Placed vs Unplaced Bar Chart
+    const skillsCtx = document.getElementById('skillsBarChart').getContext('2d');
+    const skillsBarChart = new Chart(skillsCtx, {
+        type: 'bar',
+        data: {
+            labels: ['CGPA (x10)', 'Tech Rating', 'Comm Rating', 'Aptitude / 10', 'Projects (x2)', 'Internships (x2)'],
+            datasets: [
+                {
+                    label: 'Placed Profiles',
+                    data: [
+                        comparison.placed.cgpa * 10,
+                        comparison.placed.tech,
+                        comparison.placed.comm,
+                        comparison.placed.apt / 10,
+                        comparison.placed.proj * 2,
+                        comparison.placed.intern * 2
+                    ],
+                    backgroundColor: 'rgba(16, 185, 129, 0.75)',
+                    borderColor: '#10b981',
+                    borderWidth: 1
+                },
+                {
+                    label: 'Unplaced Profiles',
+                    data: [
+                        comparison.unplaced.cgpa * 10,
+                        comparison.unplaced.tech,
+                        comparison.unplaced.comm,
+                        comparison.unplaced.apt / 10,
+                        comparison.unplaced.proj * 2,
+                        comparison.unplaced.intern * 2
+                    ],
+                    backgroundColor: 'rgba(239, 68, 68, 0.75)',
+                    borderColor: '#ef4444',
+                    borderWidth: 1
+                }
+            ]
+        },
+        options: {
+            responsive: true,
+            maintainAspectRatio: false,
+            scales: {
+                x: {
+                    grid: { color: getGridColor() },
+                    ticks: { color: getThemeTextColor() }
+                },
+                y: {
+                    beginAtZero: true,
+                    max: 100,
+                    grid: { color: getGridColor() },
+                    ticks: { color: getThemeTextColor() }
+                }
+            },
+            plugins: {
+                legend: {
+                    position: 'bottom',
+                    labels: { color: getThemeTextColor() }
+                }
+            }
+        }
+    });
+
+    // Chart 3: CGPA Bracket Bar Chart
+    const cgpaCtx = document.getElementById('cgpaDistChart').getContext('2d');
+    const cgpaDistChart = new Chart(cgpaCtx, {
+        type: 'bar',
+        data: {
+            labels: ['< 6.0', '6.0 - 7.0', '7.0 - 8.0', '8.0 - 9.0', '>= 9.0'],
+            datasets: [{
+                label: 'Number of Students',
+                data: [cgpaDist.under6, cgpaDist.range6_7, cgpaDist.range7_8, cgpaDist.range8_9, cgpaDist.above9],
+                backgroundColor: 'rgba(59, 130, 246, 0.75)',
+                borderColor: '#3b82f6',
+                borderWidth: 1
+            }]
+        },
+        options: {
+            responsive: true,
+            maintainAspectRatio: false,
+            scales: {
+                x: {
+                    grid: { color: getGridColor() },
+                    ticks: { color: getThemeTextColor() }
+                },
+                y: {
+                    beginAtZero: true,
+                    grid: { color: getGridColor() },
+                    ticks: { color: getThemeTextColor(), stepSize: 1 }
+                }
+            },
+            plugins: {
+                legend: { display: false }
+            }
+        }
+    });
+
+    // Chart 4: Average Attribute Ratings Horizontal Bar Chart
+    const classSkillsCtx = document.getElementById('classSkillsChart').getContext('2d');
+    const classSkillsChart = new Chart(classSkillsCtx, {
+        type: 'bar',
+        data: {
+            labels: ['Technical Skill', 'Communication Skill', 'Projects (Avg)', 'Internships (Avg)', 'Aptitude Score'],
+            datasets: [{
+                data: [averages.tech, averages.comm, averages.proj, averages.intern, averages.apt],
+                backgroundColor: [
+                    'rgba(245, 158, 11, 0.75)',
+                    'rgba(139, 92, 246, 0.75)',
+                    'rgba(236, 72, 153, 0.75)',
+                    'rgba(20, 184, 166, 0.75)',
+                    'rgba(59, 130, 246, 0.75)'
+                ],
+                borderWidth: 0
+            }]
+        },
+        options: {
+            indexAxis: 'y',
+            responsive: true,
+            maintainAspectRatio: false,
+            scales: {
+                x: {
+                    beginAtZero: true,
+                    max: 100,
+                    grid: { color: getGridColor() },
+                    ticks: { color: getThemeTextColor() }
+                },
+                y: {
+                    grid: { display: false },
+                    ticks: { color: getThemeTextColor() }
+                }
+            },
+            plugins: {
+                legend: { display: false }
+            }
+        }
+    });
+
+    // Listen to theme changed event and update axes
+    document.addEventListener('themeChanged', function() {
+        const txt = getThemeTextColor();
+        const grid = getGridColor();
+
+        [placementPieChart, skillsBarChart, cgpaDistChart, classSkillsChart].forEach(chart => {
+            if (chart.options.scales) {
+                if (chart.options.scales.x) {
+                    chart.options.scales.x.ticks.color = txt;
+                    chart.options.scales.x.grid.color = grid;
+                }
+                if (chart.options.scales.y) {
+                    chart.options.scales.y.ticks.color = txt;
+                    chart.options.scales.y.grid.color = grid;
+                }
+            }
+            if (chart.options.plugins && chart.options.plugins.legend) {
+                chart.options.plugins.legend.labels.color = txt;
+            }
+            chart.update();
+        });
+    });
+});
+</script>
+{% endblock %}
